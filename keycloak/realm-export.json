@@ -1,0 +1,36 @@
+{
+  "realm": "cv-realm",
+  "enabled": true,
+  "accessTokenLifespan": 3600,
+  "clients": [
+    {
+      "clientId": "cv-frontend",
+      "enabled": true,
+      "publicClient": true,
+      "redirectUris": ["http://localhost/*", "http://localhost:3000/*"],
+      "webOrigins": ["http://localhost", "http://localhost:3000"]
+    },
+    {
+      "clientId": "cv-backend",
+      "enabled": true,
+      "secret": "backend-secret",
+      "serviceAccountsEnabled": true
+    }
+  ],
+  "users": [
+    {
+      "username": "demo",
+      "enabled": true,
+      "email": "demo@example.com",
+      "firstName": "Jean",
+      "lastName": "Dupont",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "demo123",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
