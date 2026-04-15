@@ -1,0 +1,36 @@
+name: CV AI Manager CI/CD
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v3
+
+    - name: Set up Node.js
+      uses: actions/setup-node@v3
+      with:
+        node-version: '18'
+
+    # Test du Backend
+    - name: Install Backend Dependencies
+      run: |
+        cd backend
+        npm install
+
+    # Build des Images Docker (Validation de la conteneurisation)
+    - name: Build Docker Backend
+      run: docker build -t cv-ai-backend ./backend
+
+    - name: Build Docker Frontend
+      run: docker build -t cv-ai-frontend ./frontend
+
+    - name: Deployment Success Message
+      run: echo "Pipeline terminé avec succès ! Prêt pour le déploiement."
