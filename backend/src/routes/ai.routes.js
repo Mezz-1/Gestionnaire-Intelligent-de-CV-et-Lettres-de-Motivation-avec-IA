@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const aiService = require('../services/ai.service');
 
-// Améliorer une expérience (POST avec ID)
+// Améliorer une expérience
 router.post('/improve-experience/:id', async (req, res) => {
   try {
     const improved = await aiService.improveExperience(req.params.id);
@@ -12,10 +12,9 @@ router.post('/improve-experience/:id', async (req, res) => {
   }
 });
 
-// Générer une lettre (POST avec ID)
+// Générer une lettre
 router.post('/generate-cover-letter/:jobOfferId', async (req, res) => {
   try {
-    // On récupère l'ID utilisateur depuis le token Keycloak
     const userId = req.user.sub || req.user._id;
     const letter = await aiService.generateCoverLetter(userId, req.params.jobOfferId);
     res.json({ letter });
@@ -41,6 +40,17 @@ router.post('/generate-summary', async (req, res) => {
     const userId = req.user.sub || req.user._id;
     const summary = await aiService.generateProfileSummary(userId);
     res.json({ summary });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// NOUVEAU : Générer CV Complet
+router.post('/generate-full-cv', async (req, res) => {
+  try {
+    const userId = req.user.sub || req.user._id;
+    const cvContent = await aiService.generateFullCV(userId);
+    res.json({ cvContent });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
