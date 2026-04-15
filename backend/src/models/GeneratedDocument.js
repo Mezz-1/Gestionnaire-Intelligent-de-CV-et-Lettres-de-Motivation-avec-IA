@@ -1,12 +1,10 @@
 const mongoose = require('mongoose');
 
 const generatedDocumentSchema = new mongoose.Schema({
-  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
-  type: { type: String, enum: ['CV', 'LM', 'EMAIL'], required: true },
-  content: { type: String, required: true },
+  userId: { type: String, required: true }, // ID venant de Keycloak
   jobOfferId: { type: mongoose.Schema.Types.ObjectId, ref: 'JobOffer' },
-  aiModel: String,
-  createdAt: { type: Date, default: Date.now }
-});
+  content: { type: String, required: true },
+  type: { type: String, enum: ['CV', 'CoverLetter'], default: 'CoverLetter' }
+}, { timestamps: true });
 
 module.exports = mongoose.model('GeneratedDocument', generatedDocumentSchema);

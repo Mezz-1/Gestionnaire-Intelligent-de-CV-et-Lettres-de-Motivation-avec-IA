@@ -26,29 +26,22 @@ export const KeycloakProvider = ({ children }) => {
       try {
         const auth = await keycloak.init({
           onLoad: 'login-required',
-          silentCheckSsoRedirectUri: window.location.origin + '/silent-check-sso.html'
+          checkLoginIframe: false, // Désactive l'iframe pour éviter certains blocages locaux
+          pkceMethod: 'S256' // Sécurité recommandée
         });
         
         if (auth) {
           setAuthenticated(true);
           
-          // Récupérer les infos utilisateur
-          const userInfo = await keycloak.loadUserInfo();
-          setUser(userInfo);
-          
-          // Configurer axios avec le token
+          // Configurer axios avec le token immédiatement
           axios.defaults.headers.common['Authorization'] = `Bearer ${keycloak.token}`;
           
-          // Enregistrer l'utilisateur dans le backend
+          // Récupérer les infos utilisateur depuis NOTRE Backend (qui synchronise avec Mongo)
           try {
-            await axios.post('http://localhost:3001/api/auth/keycloak-callback', {
-              keycloakId: userInfo.sub,
-              email: userInfo.email,
-              firstName: userInfo.given_name || 'User',
-              lastName: userInfo.family_name || ''
-            });
+            const response = await axios.get('http://localhost:3001/api/auth/me');
+            setUser(response.data);
           } catch (err) {
-            console.error('Backend registration error:', err);
+            console.error('Erreur lors de la synchronisation MongoDB:', err);
           }
           
           // Rafraîchir le token automatiquement
@@ -58,12 +51,12 @@ export const KeycloakProvider = ({ children }) => {
                 axios.defaults.headers.common['Authorization'] = `Bearer ${keycloak.token}`;
               }
             }).catch((err) => {
-              console.error('Token refresh failed:', err);
+              console.error('Échec du rafraîchissement token:', err);
             });
           }, 60000);
         }
       } catch (error) {
-        console.error('Keycloak error:', error);
+        console.error('Erreur d’initialisation Keycloak:', error);
       } finally {
         setLoading(false);
       }

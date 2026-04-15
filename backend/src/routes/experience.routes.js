@@ -2,50 +2,44 @@ const express = require('express');
 const router = express.Router();
 const Experience = require('../models/Experience');
 
-// Get all experiences
 router.get('/', async (req, res) => {
   try {
-    const experiences = await Experience.find({ userId: req.user._id }).sort({ order: 1, startDate: -1 });
-    res.json(experiences);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const data = await Experience.find({ userId: req.user._id });
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 
-// Create experience
 router.post('/', async (req, res) => {
   try {
-    const experience = await Experience.create({
-      ...req.body,
-      userId: req.user._id
-    });
-    res.status(201).json(experience);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    const newItem = new Experience({ ...req.body, userId: req.user._id });
+    await newItem.save();
+    res.status(201).json(newItem);
+  } catch (err) {
+    res.status(400).json({ message: err.message });
   }
 });
 
-// Update experience
 router.put('/:id', async (req, res) => {
   try {
-    const experience = await Experience.findOneAndUpdate(
+    const updated = await Experience.findOneAndUpdate(
       { _id: req.params.id, userId: req.user._id },
-      { ...req.body, updatedAt: Date.now() },
+      req.body,
       { new: true }
     );
-    res.json(experience);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.json(updated);
+  } catch (err) {
+    res.status(400).json({ message: err.message });
   }
 });
 
-// Delete experience
 router.delete('/:id', async (req, res) => {
   try {
     await Experience.findOneAndDelete({ _id: req.params.id, userId: req.user._id });
-    res.json({ message: 'Deleted successfully' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
+    res.json({ message: "Supprimé avec succès" });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 

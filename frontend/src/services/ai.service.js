@@ -1,94 +1,125 @@
+const OpenAI = require('openai');
+const Experience = require('../models/Experience');
+const Education = require('../models/Education');
+const Skill = require('../models/Skill');
+const Language = require('../models/Language');
+const Profile = require('../models/Profile');
+const JobOffer = require('../models/JobOffer');
+
+const openai = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY
+});
+
 class AIService {
-  async callAI(prompt) {
-    // Version simple qui retourne une réponse simulée
-    // Cela permet de tester l'application sans API IA réelle
-    return `[RÉPONSE GÉNÉRÉE PAR L'IA]\n\n${prompt}\n\n---\nCette réponse a été générée automatiquement. Pour utiliser une vraie IA, configurez l'API Gemini ou OpenAI.`;
+  // 1. Récupère tout le contexte utilisateur pour nourrir l'IA
+  async getUserContext(userId) {
+    const [profile, experiences, educations, skills, languages] = await Promise.all([
+      Profile.findOne({ userId }),
+      Experience.find({ userId }).sort({ startDate: -1 }),
+      Education.find({ userId }).sort({ startDate: -1 }),
+      Skill.find({ userId }),
+      Language.find({ userId })
+    ]);
+
+    return {
+      fullName: `${profile?.firstName || ''} ${profile?.lastName || ''}`,
+      title: profile?.professionalTitle || 'Professionnel',
+      experiences: experiences.map(e => `${e.position} chez ${e.company}: ${e.description}`).join(' | '),
+      skills: skills.map(s => s.name).join(', '),
+      education: educations.map(e => `${e.degree} à ${e.school}`).join(' | '),
+      languages: languages.map(l => `${l.name} (${l.level})`).join(', ')
+    };
   }
-  
-  async improveExperience(experience) {
-    const prompt = `Voici une version améliorée de votre expérience professionnelle :
 
-Poste: ${experience.position}
-Entreprise: ${experience.company}
+  // 2. Amélioration d'une expérience spécifique
+  async improveExperience(experienceId) {
+    const exp = await Experience.findById(experienceId);
+    if (!exp) throw new Error("Expérience introuvable");
 
-Description originale: ${experience.description}
-
-Version améliorée:
-${experience.position} chez ${experience.company} - ${experience.description}
-
-Ajoutez des réalisations quantifiables et des verbes d'action pour plus d'impact.`;
+    const prompt = `En tant qu'expert en recrutement Tech, réécris cette expérience pour un CV haut de gamme.
+    Poste : ${exp.position}
+    Entreprise : ${exp.company}
+    Description actuelle : ${exp.description}
     
-    return await this.callAI(prompt);
+    CONSIGNES : Utilise des verbes d'action, la méthode STAR, et rends le ton percutant.`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo",
+      messages: [{ role: "user", content: prompt }],
+      temperature: 0.7
+    });
+
+    return response.choices[0].message.content;
   }
-  
-  async generateProfileSummary(profile, experiences, skills) {
-    const expList = experiences.slice(0, 3).map(e => `- ${e.position} chez ${e.company}`).join('\n');
-    const skillList = skills.map(s => s.name).join(', ');
+
+  // 3. Génération d'un résumé basé sur TOUT le profil
+  async generateProfileSummary(userId) {
+    const ctx = await this.getUserContext(userId);
+    const prompt = `Rédige un résumé professionnel captivant pour : ${ctx.fullName}.
+    Profil : ${ctx.title}.
+    Compétences : ${ctx.skills}.
+    Expériences clés : ${ctx.experiences}.
     
-    const prompt = `Résumé professionnel pour ${profile?.professionalTitle || 'candidat'} :
+    Rédige 4 lignes percutantes à la première personne pour un profil LinkedIn.`;
 
-Expériences:
-${expList}
+    const response = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo",
+      messages: [{ role: "user", content: prompt }]
+    });
 
-Compétences: ${skillList}
-
-Résumé généré: Professionnel dynamique avec ${experiences.length} années d'expérience dans le domaine. Compétences clés: ${skillList}. Motivé par les défis et l'innovation.`;
-    
-    return await this.callAI(prompt);
+    return response.choices[0].message.content;
   }
-  
-  async generateCoverLetter(user, profile, experiences, jobOffer) {
-    const prompt = `Lettre de motivation pour ${user.firstName} ${user.lastName}
 
-Poste visé: ${jobOffer.title} chez ${jobOffer.company}
+  // 4. Lettre de motivation ultra-personnalisée (Candidat + Offre)
+  async generateCoverLetter(userId, jobOfferId) {
+    const [ctx, job] = await Promise.all([
+      this.getUserContext(userId),
+      JobOffer.findById(jobOfferId)
+    ]);
 
-Objet: Candidature pour le poste de ${jobOffer.title}
+    if (!job) throw new Error("Offre introuvable");
 
-Madame, Monsieur,
-
-Actuellement à la recherche d'un nouveau défi professionnel, je me permets de vous adresser ma candidature pour le poste de ${jobOffer.title} au sein de votre entreprise ${jobOffer.company}.
-
-Mon parcours m'a permis d'acquérir des compétences solides qui correspondent à votre offre. Je serais ravi de vous rencontrer pour échanger davantage sur ma motivation et mes qualifications.
-
-Dans l'attente de votre retour, je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.
-
-${user.firstName} ${user.lastName}`;
+    const prompt = `Rédige une lettre de motivation pour ${ctx.fullName} postulant chez ${job.company} pour le poste de ${job.title}.
+    Contexte candidat : Expérimenté en ${ctx.skills}. Parcours : ${ctx.experiences}.
+    Détails offre : ${job.description}
     
-    return await this.callAI(prompt);
+    Structure : Pourquoi vous ? (l'entreprise), Pourquoi moi ? (mes skills), Pourquoi nous ? (la synergie).`;
+
+    const response = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo",
+      messages: [{ role: "user", content: prompt }]
+    });
+
+    return response.choices[0].message.content;
   }
-  
-  async generateEmail(user, jobOffer) {
-    const prompt = `Email de candidature:
 
-Objet: Candidature - Poste de ${jobOffer.title}
+  // 5. Email de candidature rapide
+  async generateEmail(userId, jobOfferId) {
+    const [ctx, job] = await Promise.all([
+        this.getUserContext(userId),
+        JobOffer.findById(jobOfferId)
+    ]);
 
-Bonjour,
+    const prompt = `Rédige un email de candidature court et pro pour ${ctx.fullName} pour le poste de ${job.title} chez ${job.company}.`;
 
-Je me permets de vous adresser ma candidature pour le poste de ${jobOffer.title} au sein de votre entreprise ${jobOffer.company}.
+    const response = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo",
+      messages: [{ role: "user", content: prompt }]
+    });
 
-Vous trouverez ci-joint mon CV et ma lettre de motivation. Je reste à votre disposition pour un éventuel entretien.
-
-Cordialement,
-${user.firstName} ${user.lastName}`;
-    
-    return await this.callAI(prompt);
+    return response.choices[0].message.content;
   }
-  
+
+  // 6. Analyse de texte libre
   async suggestImprovements(text) {
-    const prompt = `Suggestions d'amélioration pour votre texte:
-
-Texte original: ${text.substring(0, 200)}...
-
-Suggestions:
-1. Ajoutez plus de détails quantifiables
-2. Utilisez des verbes d'action plus percutants
-3. Structurez votre texte en paragraphes courts
-4. Mettez en avant vos réalisations clés
-5. Adaptez le contenu au poste visé
-
-Exemple de reformulation: [Version améliorée du texte]`;
+    const prompt = `Analyse ce texte de motivation et donne 3 points d'amélioration concrets : ${text}`;
     
-    return await this.callAI(prompt);
+    const response = await openai.chat.completions.create({
+      model: "gpt-3.5-turbo",
+      messages: [{ role: "user", content: prompt }]
+    });
+
+    return response.choices[0].message.content;
   }
 }
 

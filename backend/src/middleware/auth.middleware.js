@@ -1,37 +1,36 @@
 const axios = require('axios');
 const User = require('../models/User');
 
-const authMiddleware = async (req, res, next) => {
-  const token = req.headers.authorization?.split(' ')[1];
-  
-  if (!token) {
-    return res.status(401).json({ message: 'No token provided' });
-  }
-  
+module.exports = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader) return res.status(401).json({ message: 'Token manquant' });
+
+  const token = authHeader.split(' ')[1];
+
   try {
-    // Vérifier le token avec Keycloak
+    // Vérification auprès de Keycloak
     const response = await axios.get(
       `${process.env.KEYCLOAK_URL}/realms/${process.env.KEYCLOAK_REALM}/protocol/openid-connect/userinfo`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
     
+    // Synchronisation avec MongoDB
     let user = await User.findOne({ keycloakId: response.data.sub });
     
     if (!user) {
       user = await User.create({
         keycloakId: response.data.sub,
         email: response.data.email,
-        firstName: response.data.given_name || 'User',
-        lastName: response.data.family_name || ''
+        firstName: response.data.given_name,
+        lastName: response.data.family_name,
+        role: 'candidat' // Rôle par défaut
       });
     }
     
-    req.user = user;
+    req.user = user; // On attache l'utilisateur complet à la requête
     next();
   } catch (error) {
-    console.error('Keycloak error:', error.response?.data || error.message);
-    return res.status(401).json({ message: 'Invalid token' });
+    console.error('Erreur Auth Middleware:', error.message);
+    res.status(401).json({ message: 'Session invalide ou expirée' });
   }
 };
-
-module.exports = authMiddleware;

@@ -1,112 +1,57 @@
 const express = require('express');
 const router = express.Router();
 const aiService = require('../services/ai.service');
-const Experience = require('../models/Experience');
-const JobOffer = require('../models/JobOffer');
 
-// Améliorer une expérience
+// Améliorer une expérience (POST avec ID)
 router.post('/improve-experience/:id', async (req, res) => {
   try {
-    const experience = await Experience.findOne({ 
-      _id: req.params.id, 
-      userId: req.user._id 
-    });
-    
-    if (!experience) {
-      return res.status(404).json({ message: 'Expérience non trouvée' });
-    }
-    
-    const improved = await aiService.improveExperience(experience);
-    res.json({ original: experience.description, improved });
+    const improved = await aiService.improveExperience(req.params.id);
+    res.json({ improved });
   } catch (error) {
-    console.error('Error:', error);
     res.status(500).json({ message: error.message });
   }
 });
 
-// Générer résumé de profil (avec toutes les données)
-router.post('/generate-summary', async (req, res) => {
-  try {
-    const summary = await aiService.generateProfileSummary(req.user._id);
-    res.json({ summary });
-  } catch (error) {
-    console.error('Error:', error);
-    res.status(500).json({ message: error.message });
-  }
-});
-
-// Générer lettre de motivation (avec toutes les données)
+// Générer une lettre (POST avec ID)
 router.post('/generate-cover-letter/:jobOfferId', async (req, res) => {
   try {
-    const jobOffer = await JobOffer.findOne({ 
-      _id: req.params.jobOfferId, 
-      userId: req.user._id 
-    });
-    
-    if (!jobOffer) {
-      return res.status(404).json({ message: 'Offre non trouvée' });
-    }
-    
-    const letter = await aiService.generateCoverLetter(req.user._id, req.params.jobOfferId);
-    
-    // Sauvegarder le document
-    const GeneratedDocument = require('../models/GeneratedDocument');
-    await GeneratedDocument.create({
-      userId: req.user._id,
-      type: 'LM',
-      content: letter,
-      jobOfferId: jobOffer._id,
-      aiModel: 'AI-Advanced'
-    });
-    
+    // On récupère l'ID utilisateur depuis le token Keycloak
+    const userId = req.user.sub || req.user._id;
+    const letter = await aiService.generateCoverLetter(userId, req.params.jobOfferId);
     res.json({ letter });
   } catch (error) {
-    console.error('Error:', error);
     res.status(500).json({ message: error.message });
   }
 });
 
-// Générer email
+// Email de candidature
 router.post('/generate-email/:jobOfferId', async (req, res) => {
   try {
-    const jobOffer = await JobOffer.findOne({ 
-      _id: req.params.jobOfferId, 
-      userId: req.user._id 
-    });
-    
-    if (!jobOffer) {
-      return res.status(404).json({ message: 'Offre non trouvée' });
-    }
-    
-    const email = await aiService.generateEmail(req.user._id, req.params.jobOfferId);
-    
-    const GeneratedDocument = require('../models/GeneratedDocument');
-    await GeneratedDocument.create({
-      userId: req.user._id,
-      type: 'EMAIL',
-      content: email,
-      jobOfferId: jobOffer._id,
-      aiModel: 'AI-Advanced'
-    });
-    
+    const userId = req.user.sub || req.user._id;
+    const email = await aiService.generateEmail(userId, req.params.jobOfferId);
     res.json({ email });
   } catch (error) {
-    console.error('Error:', error);
     res.status(500).json({ message: error.message });
   }
 });
 
-// Suggestions d'amélioration
+// Résumé de profil
+router.post('/generate-summary', async (req, res) => {
+  try {
+    const userId = req.user.sub || req.user._id;
+    const summary = await aiService.generateProfileSummary(userId);
+    res.json({ summary });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Suggestions libres
 router.post('/suggest-improvements', async (req, res) => {
   try {
-    const { text } = req.body;
-    if (!text) {
-      return res.status(400).json({ message: 'Texte requis' });
-    }
-    const suggestions = await aiService.suggestImprovements(text);
+    const suggestions = await aiService.suggestImprovements(req.body.text);
     res.json({ suggestions });
   } catch (error) {
-    console.error('Error:', error);
     res.status(500).json({ message: error.message });
   }
 });

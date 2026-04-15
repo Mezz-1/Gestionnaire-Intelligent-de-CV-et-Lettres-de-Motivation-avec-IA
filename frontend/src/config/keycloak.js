@@ -2,8 +2,8 @@ import Keycloak from 'keycloak-js';
 
 const keycloakConfig = {
   url: 'http://localhost:8080',
-  realm: 'cv-realm',
-  clientId: 'cv-frontend'
+  realm: 'cv-ai-realm',
+  clientId: 'cv-frontend' 
 };
 
 const keycloak = new Keycloak(keycloakConfig);
